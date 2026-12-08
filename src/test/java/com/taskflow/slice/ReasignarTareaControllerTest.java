@@ -21,6 +21,7 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -91,7 +92,18 @@ class ReasignarTareaControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.containsString("assigneeId")));
 
-        verify(taskService, never()).reasignar(any(Task.class), any(Long.class));
+        verify(taskService, never()).reasignar(any(Task.class), nullable(Long.class));
+    }
+
+    @Test
+    void patchAssignee_assigneeIdCero_devuelve400YNoReasigna() throws Exception {
+        mockMvc.perform(patch("/tasks/6/assignee")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assigneeId\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.containsString("assigneeId")));
+
+        verify(taskService, never()).reasignar(any(Task.class), nullable(Long.class));
     }
 
     private Task tarea(Long id, Long assigneeId, TaskStatus status) {

@@ -72,10 +72,10 @@ index b49a2d2..9222fd2 100644
       * solo camino para "cambiar de estado", que además hereda la traducción a 422.
 diff --git a/src/test/java/com/taskflow/slice/ReasignarTareaControllerTest.java b/src/test/java/com/taskflow/slice/ReasignarTareaControllerTest.java
 new file mode 100644
-index 0000000..ebf0ddf
+index 0000000..2fb305b
 --- /dev/null
 +++ b/src/test/java/com/taskflow/slice/ReasignarTareaControllerTest.java
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,116 @@
 +package com.taskflow.slice;
 +
 +import com.taskflow.controller.TaskController;
@@ -99,6 +99,7 @@ index 0000000..ebf0ddf
 +
 +import static org.mockito.ArgumentMatchers.any;
 +import static org.mockito.ArgumentMatchers.eq;
++import static org.mockito.ArgumentMatchers.nullable;
 +import static org.mockito.Mockito.never;
 +import static org.mockito.Mockito.verify;
 +import static org.mockito.Mockito.when;
@@ -169,7 +170,18 @@ index 0000000..ebf0ddf
 +                .andExpect(status().isBadRequest())
 +                .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.containsString("assigneeId")));
 +
-+        verify(taskService, never()).reasignar(any(Task.class), any(Long.class));
++        verify(taskService, never()).reasignar(any(Task.class), nullable(Long.class));
++    }
++
++    @Test
++    void patchAssignee_assigneeIdCero_devuelve400YNoReasigna() throws Exception {
++        mockMvc.perform(patch("/tasks/6/assignee")
++                        .contentType(MediaType.APPLICATION_JSON)
++                        .content("{\"assigneeId\":0}"))
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.containsString("assigneeId")));
++
++        verify(taskService, never()).reasignar(any(Task.class), nullable(Long.class));
 +    }
 +
 +    private Task tarea(Long id, Long assigneeId, TaskStatus status) {
