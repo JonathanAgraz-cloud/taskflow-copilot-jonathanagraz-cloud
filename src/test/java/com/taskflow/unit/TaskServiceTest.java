@@ -56,19 +56,6 @@ class TaskServiceTest {
 
     private static final Long PROYECTO = 1L;
 
-    @Test
-    void vencidas_devuelveSoloVencidasEnOrdenDeFecha() {
-        LocalDate hoy = LocalDate.now();
-        Task masAntigua = tarea(1L, "Más antigua", TaskStatus.IN_PROGRESS, hoy.minusDays(5));
-        Task masReciente = tarea(2L, "Más reciente", TaskStatus.TODO, hoy.minusDays(2));
-        Task completada = tarea(3L, "Completada", TaskStatus.DONE, hoy.minusDays(7));
-        Task sinFecha = tarea(4L, "Sin fecha", TaskStatus.IN_PROGRESS, null);
-        Task futura = tarea(5L, "Futura", TaskStatus.IN_PROGRESS, hoy.plusDays(1));
-        when(repository.findAll()).thenReturn(List.of(completada, sinFecha, masReciente, futura, masAntigua));
-
-        assertEquals(List.of(masAntigua, masReciente), service.vencidas());
-    }
-
     @Nested
     @DisplayName("crear")
     class Crear {
@@ -170,18 +157,77 @@ class TaskServiceTest {
         }
     }
 
-    /** Fabrica una Task de rehidratación REAL (dato, no mock). assigneeId null = sin responsable. */
-    private Task tarea(Long id, String title, Long assigneeId) {
+    // ==================== Listados de vencidas y sin responsable ====================
+
+    private static final LocalDate HOY = LocalDate.now();
+
+    @Nested
+    @DisplayName("vencidas")
+    class Vencidas {
+
+        @Test
+        void vencidas_devuelveSoloLasVencidasNoDone_laMasVencidaPrimero() {
+            Task hace1 = tareaCon(1L, TaskStatus.IN_PROGRESS, 5L, HOY.minusDays(1));
+            Task en3 = tareaCon(2L, TaskStatus.TODO, 5L, HOY.plusDays(3));
+            Task doneHace10 = tareaCon(3L, TaskStatus.DONE, 5L, HOY.minusDays(10));
+            Task sinFecha = tareaCon(4L, TaskStatus.TODO, 5L, null);
+            Task hace5 = tareaCon(5L, TaskStatus.TODO, 5L, HOY.minusDays(5));
+            when(repository.findAll()).thenReturn(List.of(hace1, en3, doneHace10, sinFecha, hace5));
+
+            List<Long> ids = service.vencidas().stream().map(Task::getId).toList();
+
+            // El repositorio las entrega como 1, 5: sin el .sorted(TaskOrders.POR_FECHA) este assert falla.
+            assertEquals(List.of(5L, 1L), ids);
+        }
+
+        @Test
+        void vencidas_sinNingunaVencida_devuelveListaVacia() {
+            when(repository.findAll()).thenReturn(List.of(tareaCon(1L, TaskStatus.TODO, 5L, HOY.plusDays(1))));
+
+            assertEquals(List.of(), service.vencidas());
+        }
+    }
+
+    @Nested
+    @DisplayName("sinResponsable")
+    class SinResponsable {
+
+        @Test
+        void sinResponsable_devuelveLasSinResponsableEnCualquierEstado_porFechaYSinFechaAlFinal() {
+            // Estados mezclados a propósito (TODO, IN_PROGRESS, DONE): la regla es solo el responsable.
+            Task en10 = tareaCon(1L, TaskStatus.TODO, null, HOY.plusDays(10));
+            Task conResponsable = tareaCon(2L, TaskStatus.TODO, 5L, HOY.plusDays(1));
+            Task sinFecha = tareaCon(3L, TaskStatus.IN_PROGRESS, null, null);
+            Task en2 = tareaCon(4L, TaskStatus.DONE, null, HOY.plusDays(2));
+            when(repository.findAll()).thenReturn(List.of(en10, conResponsable, sinFecha, en2));
+
+            List<Long> ids = service.sinResponsable().stream().map(Task::getId).toList();
+
+            // El repositorio las entrega como 1, 3, 4: sin el .sorted(TaskOrders.POR_FECHA) este assert falla.
+            assertEquals(List.of(4L, 1L, 3L), ids);
+        }
+
+        @Test
+        void sinResponsable_todasConResponsable_devuelveListaVacia() {
+            when(repository.findAll()).thenReturn(List.of(tareaCon(1L, TaskStatus.TODO, 5L, null)));
+
+            assertEquals(List.of(), service.sinResponsable());
+        }
+    }
+
+    /** Fabrica una Task REAL con estado, responsable y fecha a elección (null = sin responsable / sin fecha). */
+    private Task tareaCon(Long id, TaskStatus status, Long assigneeId, LocalDate dueDate) {
         try {
-            return new Task(id, title, "desc", TaskStatus.TODO, Priority.MED, PROYECTO, assigneeId, null);
+            return new Task(id, "Tarea " + id, "desc", status, Priority.MED, PROYECTO, assigneeId, dueDate);
         } catch (TaskValidationException e) {
             throw new IllegalStateException("dato de prueba inválido", e);
         }
     }
 
-    private Task tarea(Long id, String title, TaskStatus status, LocalDate dueDate) {
+    /** Fabrica una Task de rehidratación REAL (dato, no mock). assigneeId null = sin responsable. */
+    private Task tarea(Long id, String title, Long assigneeId) {
         try {
-            return new Task(id, title, "desc", status, Priority.MED, PROYECTO, 5L, dueDate);
+            return new Task(id, title, "desc", TaskStatus.TODO, Priority.MED, PROYECTO, assigneeId, null);
         } catch (TaskValidationException e) {
             throw new IllegalStateException("dato de prueba inválido", e);
         }

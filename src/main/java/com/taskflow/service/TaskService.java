@@ -104,7 +104,17 @@ public class TaskService {
                 .toList();
     }
 
-    /** Lista las tareas vencidas ordenadas por fecha de vencimiento ascendente. */
+    /** Filtra las tareas por estado (?status=). '==' entre enums es seguro. */
+    public List<Task> porEstado(TaskStatus status) {
+        return repository.findAll().stream()
+                .filter(t -> t.getStatus() == status)
+                .toList();
+    }
+
+    /**
+     * Tareas vencidas de todos los proyectos (GET /tasks/overdue). La regla es la del
+     * dominio, Task.estaVencida(); el orden, TaskOrders.POR_FECHA: la más vencida primero.
+     */
     public List<Task> vencidas() {
         return repository.findAll().stream()
                 .filter(Task::estaVencida)
@@ -112,10 +122,15 @@ public class TaskService {
                 .toList();
     }
 
-    /** Filtra las tareas por estado (?status=). '==' entre enums es seguro. */
-    public List<Task> porEstado(TaskStatus status) {
+    /**
+     * Tareas sin responsable de todos los proyectos, en cualquier estado (GET /tasks/unassigned).
+     * La regla es ReportService.SIN_ASIGNAR; el orden, TaskOrders.POR_FECHA: por fecha ascendente y las
+     * que no tienen fecha al final.
+     */
+    public List<Task> sinResponsable() {
         return repository.findAll().stream()
-                .filter(t -> t.getStatus() == status)
+                .filter(ReportService.SIN_ASIGNAR)
+                .sorted(TaskOrders.POR_FECHA)
                 .toList();
     }
 
